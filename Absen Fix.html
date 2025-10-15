@@ -1,0 +1,447 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Absensi Guru SD Negeri Toboulamo</title>
+    <!-- Memuat Tailwind CSS untuk styling modern dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Menggunakan font Inter dan memastikan latar belakang yang bersih */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        /* Style untuk tombol-tombol utama */
+        .btn-masuk, .btn-pulang {
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px rgba(50, 50, 93, 0.11), 0 1px 3px rgba(0, 0, 0, 0.08);
+            opacity: 1; /* Pastikan selalu terang */
+        }
+        /* Tombol normal hover effect */
+        .btn-masuk:hover:not(:disabled), .btn-pulang:hover:not(:disabled) { 
+            transform: translateY(-1px); 
+            box-shadow: 0 7px 14px rgba(50, 50, 93, 0.1), 0 3px 6px rgba(0, 0, 0, 0.08); 
+        }
+
+        /* Style untuk tombol yang dinonaktifkan (KUNCI - TETAP BERWARNA) */
+        /* Menggunakan warna yang sama seperti saat aktif, tetapi nonaktifkan interaksi */
+        .btn-masuk:disabled {
+            cursor: not-allowed;
+            background-color: #059669; /* Warna Masuk (Hijau 600) */
+            opacity: 0.9; /* Sedikit redup untuk visual terkunci, tetapi tetap hijau */
+            box-shadow: none; /* Hilangkan bayangan hover */
+            transform: none;
+        }
+        .btn-pulang:disabled {
+            cursor: not-allowed;
+            background-color: #dc2626; /* Warna Pulang (Merah 600) */
+            opacity: 0.9;
+            box-shadow: none;
+            transform: none;
+        }
+
+        /* Style untuk Catatan Footer */
+        .footer-note {
+            position: fixed;
+            right: 1rem;
+            bottom: 1rem;
+            font-size: 1.125rem; 
+            color: #ffffff; 
+            font-weight: 700; 
+            text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.9); 
+            z-index: 50; 
+        }
+    </style>
+    <!-- Konfigurasi untuk Tailwind CSS -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary': '#1e40af', /* Biru tua */
+                        'secondary': '#3b82f6', /* Biru sedang */
+                    },
+                }
+            }
+        }
+    </script>
+</head>
+<body class="p-4">
+
+<div class="w-full max-w-lg bg-white p-8 md:p-10 rounded-xl shadow-2xl border-t-4 border-primary">
+    <!-- Judul dan Deskripsi -->
+    <header class="text-center mb-8">
+        <h1 class="text-3xl font-extrabold text-gray-800">Absensi Guru SD Negeri Toboulamo</h1>
+    </header>
+
+    <!-- Display Waktu Real-Time -->
+    <div class="text-center mb-8 bg-primary text-white p-4 rounded-lg shadow-lg">
+        <div id="display-tanggal" class="text-xl md:text-2xl font-semibold mb-1">Memuat Tanggal...</div>
+        <div id="display-waktu" class="text-4xl md:text-5xl font-extrabold tracking-wider">00:00:00</div>
+    </div>
+
+    <!-- Form Absensi -->
+    <div class="space-y-6">
+        <div>
+            <!-- INPUT ALFANUMERIK (Huruf dan Angka) 6 KARAKTER -->
+            <label for="nikGuru" class="block text-lg font-medium text-gray-700 mb-2">Masukkan Kode Unik 6 Karakter Anda:</label>
+            <input 
+                type="text" 
+                id="nikGuru" 
+                placeholder="Cth: XYZ789" 
+                maxlength="6"
+                oninput="displayGuruName()"
+                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-secondary focus:border-secondary transition duration-150 shadow-sm text-gray-800 bg-gray-50"
+            >
+            <!-- AREA UNTUK MENAMPILKAN NAMA GURU SETELAH KODE DIINPUT -->
+            <div id="nama-display" class="mt-2 p-2 rounded-lg text-center text-lg font-bold">
+                <!-- Nama Guru akan muncul di sini -->
+            </div>
+        </div>
+
+        <div class="flex flex-col md:flex-row gap-4">
+            <!-- Tombol sekarang diatur ke disabled default, akan diaktifkan oleh JS jika kode benar dan belum absen -->
+            <button id="btn-masuk" onclick="prosesAbsensi('Masuk')" class="btn-masuk flex-1 py-4 px-6 bg-green-600 text-white font-bold rounded-xl text-xl hover:bg-green-700 focus:outline-none focus:ring-4 focus:ring-green-300 transition duration-300" disabled>
+                MASUK
+            </button>
+            <button id="btn-pulang" onclick="prosesAbsensi('Pulang')" class="btn-pulang flex-1 py-4 px-6 bg-red-600 text-white font-bold rounded-xl text-xl hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-300 transition duration-300" disabled>
+                PULANG
+            </button>
+        </div>
+        
+        <!-- CATATAN PEMBERITAHUAN GOOGLE SHEET BARU -->
+        <div class="text-center pt-2">
+            <small class="text-gray-500 text-sm italic">
+                Catatan: Absensi ini terhubung dan terdata otomatis langsung dengan Google Sheet sekolah.
+            </small>
+        </div>
+        <!-- AKHIR CATATAN PEMBERITAHUAN GOOGLE SHEET BARU -->
+        
+    </div>
+
+    <!-- Area Pesan (Success/Error) -->
+    <div id="pesan-feedback" class="mt-6 p-4 rounded-lg text-center font-medium hidden">
+        <!-- Pesan akan ditampilkan di sini -->
+    </div>
+</div>
+
+<!-- Catatan Footer "By Hoya" (Posisi Tetap di Kanan Bawah) -->
+<div class="footer-note">
+    By Hoya
+</div>
+
+<script>
+    // URL GOOGLE FORM DAN ID FIELD (Ganti dengan milik Anda!)
+    const GOOGLE_SHEET_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSfp1y0aZPLUUJsM8u5id5UpLsTcrLkHUNJU55Zvf8wG3Tz-3Q/formResponse';
+    const FIELD_ID = {
+        NAMA_GURU: 'entry.1773956538', 
+        TANGGAL: 'entry.486305474', 
+        WAKTU: 'entry.1505968426', 
+        STATUS: 'entry.559411002', // Menerima status terperinci (Masuk - Tepat Waktu, dll)
+    };
+
+    // --- DAFTAR GURU UNTUK VALIDASI KODE UNIK 6 KARAKTER ALFANUMERIK ---
+    const DAFTAR_GURU = {
+        'YudD2A': 'Bapak Yudernisius Dae',
+        'AntH9b': 'Bapak Anthoni Dehe',
+        'AnWkC5': 'Ibu Anita Wakano',
+        'YuTj0x': 'Ibu Yudia Tjingaisa',
+        'LitF7p': 'Ibu Lita Fort Moloku',
+        'AndT4q': 'Bapak Andris Timilong',
+        'FelM8r': 'Bapak Felsivel Moyoka',
+        'IsnE3s': 'Ibu Isnaeni',
+        'SerB1t': 'Ibu Serlin Bani',
+    };
+    // ------------------------------------
+
+    const hari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+    const bulan = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+    const MAX_RETRIES = 3;
+    const INITIAL_DELAY_MS = 1000;
+
+    /**
+     * Fungsi untuk mendapatkan objek Date yang disesuaikan ke WIT (UTC + 9)
+     */
+    function getWITSkyDate() {
+        const now = new Date();
+        const utc = now.getTime() + (now.getTimezoneOffset() * 60000); 
+        const witOffset = 9 * 3600000; // WIT = UTC + 9 jam
+        return new Date(utc + witOffset);
+    }
+
+    /**
+     * Fungsi untuk memperbarui tampilan waktu real-time
+     */
+    function updateClock() {
+        const witDate = getWITSkyDate();
+
+        const hariNama = hari[witDate.getDay()];
+        const tanggal = witDate.getDate();
+        const bulanNama = bulan[witDate.getMonth()];
+        const tahun = witDate.getFullYear();
+        const formattedDate = `${hariNama}, ${tanggal} ${bulanNama} ${tahun}`; 
+
+        const jam = String(witDate.getHours()).padStart(2, '0');
+        const menit = String(witDate.getMinutes()).padStart(2, '0');
+        const detik = String(witDate.getSeconds()).padStart(2, '0');
+        const formattedTime = `${jam}:${menit}:${detik}`;
+
+        document.getElementById('display-tanggal').textContent = formattedDate;
+        document.getElementById('display-waktu').textContent = formattedTime;
+    }
+
+    // Memperbarui jam setiap 1 detik
+    setInterval(updateClock, 1000);
+    updateClock();
+
+
+    /**
+     * Fungsi untuk mengaktifkan/menonaktifkan (mengunci) tombol absensi.
+     * @param {string} status 'Masuk' atau 'Pulang'
+     * @param {boolean} disabled true untuk menonaktifkan/mengunci, false untuk mengaktifkan
+     */
+    function setButtonState(status, disabled) {
+        const buttonId = status === 'Masuk' ? 'btn-masuk' : 'btn-pulang';
+        const button = document.getElementById(buttonId);
+        if (button) {
+            button.disabled = disabled;
+        }
+    }
+
+
+    /**
+     * Menampilkan nama guru secara real-time berdasarkan Kode Unik yang dimasukkan
+     * DAN mengunci tombol jika guru sudah absen hari ini.
+     */
+    function displayGuruName() {
+        const nikGuru = document.getElementById('nikGuru').value.trim(); 
+        const displayDiv = document.getElementById('nama-display');
+        
+        const witDate = getWITSkyDate();
+        const tanggalKey = witDate.toISOString().slice(0, 10); 
+
+        // Reset kelas, nama, dan status tombol (default nonaktif)
+        displayDiv.classList.remove('bg-green-100', 'text-green-700', 'bg-red-100', 'text-red-700', 'text-gray-500');
+        displayDiv.textContent = ''; 
+        setButtonState('Masuk', true);
+        setButtonState('Pulang', true);
+
+        if (nikGuru.length === 6) {
+            const namaGuru = DAFTAR_GURU[nikGuru];
+            if (namaGuru) {
+                displayDiv.textContent = `Anda masuk sebagai: ${namaGuru}`;
+                displayDiv.classList.add('bg-green-100', 'text-green-700'); 
+                
+                // --- KUNCI TOMBOL BERDASARKAN RIWAYAT ---
+                const sudahMasuk = cekRiwayatAbsensi(namaGuru, tanggalKey, 'Masuk');
+                const sudahPulang = cekRiwayatAbsensi(namaGuru, tanggalKey, 'Pulang');
+
+                if (sudahMasuk) {
+                    setButtonState('Masuk', true); // Kunci tombol Masuk
+                } else {
+                    setButtonState('Masuk', false); // Aktifkan tombol Masuk
+                }
+
+                if (sudahPulang) {
+                    setButtonState('Pulang', true); // Kunci tombol Pulang
+                } else if (sudahMasuk && !sudahPulang) {
+                    setButtonState('Pulang', false); // Aktifkan Pulang jika sudah Masuk
+                } else {
+                    setButtonState('Pulang', true); // Kunci Pulang jika belum Masuk
+                }
+
+                // Opsional: Tampilkan pesan informasi saat kode dimasukkan
+                if (sudahMasuk && sudahPulang) {
+                    tampilkanPesan(`Anda sudah Masuk dan Pulang hari ini. Absensi selesai.`, 'success');
+                } else if (sudahMasuk) {
+                    tampilkanPesan(`Anda sudah Masuk hari ini. Silakan tekan 'PULANG' setelah selesai.`, 'success');
+                }
+
+            } else {
+                displayDiv.textContent = 'Kode tidak ditemukan. Mohon periksa kembali.';
+                displayDiv.classList.add('bg-red-100', 'text-red-700'); 
+            }
+        } else if (nikGuru.length > 0) {
+             displayDiv.textContent = 'Membutuhkan 6 karakter...';
+             displayDiv.classList.add('text-gray-500'); 
+        }
+    }
+
+
+    /**
+     * Menampilkan pesan feedback di UI (bukan alert)
+     */
+    function tampilkanPesan(message, type) {
+        const feedbackDiv = document.getElementById('pesan-feedback');
+        feedbackDiv.innerHTML = message;
+        // Reset kelas
+        feedbackDiv.classList.remove('hidden', 'bg-red-100', 'text-red-700', 'bg-green-100', 'text-green-700');
+        
+        if (type === 'success') {
+            feedbackDiv.classList.add('bg-green-100', 'text-green-700');
+        } else {
+            feedbackDiv.classList.add('bg-red-100', 'text-red-700');
+        }
+        
+        // Pastikan pesan ditampilkan
+        feedbackDiv.classList.remove('hidden');
+
+        // Sembunyikan pesan setelah 5 detik
+        setTimeout(() => {
+            feedbackDiv.classList.add('hidden');
+        }, 5000);
+    }
+    
+    /**
+     * Helper function to fetch with exponential backoff retry.
+     */
+    async function fetchWithRetry(url, options) {
+        for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+            try {
+                const response = await fetch(url, options);
+                return response; 
+            } catch (error) {
+                if (attempt === MAX_RETRIES - 1) {
+                    throw error;
+                }
+                const delay = INITIAL_DELAY_MS * Math.pow(2, attempt); 
+                console.log(`Percobaan ulang pengiriman data ke Google Sheet (${attempt + 1}/${MAX_RETRIES}) dalam ${delay}ms...`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+            }
+        }
+    }
+
+    /**
+     * Cek apakah guru sudah melakukan absensi (Masuk/Pulang) pada hari ini di local storage.
+     */
+    function cekRiwayatAbsensi(namaGuru, tanggalKey, status) {
+        const key = `absensi_${tanggalKey}_${namaGuru}_${status}`;
+        if (localStorage.getItem(key) === 'true') {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Simpan riwayat absensi ke localStorage.
+     */
+    function simpanRiwayatAbsensi(namaGuru, tanggalKey, status) {
+        const key = `absensi_${tanggalKey}_${namaGuru}_${status}`;
+        localStorage.setItem(key, 'true');
+    }
+
+    /**
+     * Fungsi utama untuk memproses absensi dan mengirim data
+     */
+    async function prosesAbsensi(status) {
+        // Ambil Kode Unik dan pastikan sudah di-trim
+        const nikGuru = document.getElementById('nikGuru').value.trim(); 
+        
+        if (!nikGuru) {
+            tampilkanPesan("Mohon masukkan Kode Unik 6 Karakter Anda.", 'error');
+            return;
+        }
+
+        const namaGuru = DAFTAR_GURU[nikGuru];
+        if (!namaGuru) {
+            tampilkanPesan("Kode Unik tidak terdaftar. Mohon cek kembali Kode Unik Anda.", 'error');
+            return;
+        }
+        
+        const witDate = getWITSkyDate();
+        const tanggalString = witDate.toLocaleDateString('id-ID', {
+            year: 'numeric', month: '2-digit', day: '2-digit'
+        });
+        const waktuString = witDate.toLocaleTimeString('id-ID', {
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        const tanggalKey = witDate.toISOString().slice(0, 10); 
+        
+        // --- LOGIKA PENCEGAHAN DOUBLE ENTRY DAN PESAN PERINGATAN ---
+        if (cekRiwayatAbsensi(namaGuru, tanggalKey, status)) {
+            // Jika tombol entah bagaimana ditekan lagi (misal, user refresh dan tombol Masuk aktif), 
+            // tampilkan peringatan dan segera keluar.
+            tampilkanPesan(`Anda sudah **${status.toLowerCase()}** hari ini. Absensi ganda dibatasi.`, 'error');
+            setButtonState(status, true); // Pastikan tombol terkunci setelah peringatan
+            return;
+        }
+        // --- AKHIR LOGIKA PENCEGAHAN DOUBLE ENTRY ---
+        
+        
+        let statusKeterangan = status;
+        let feedbackMessage;
+
+        // --- LOGIKA PEMBATASAN WAKTU MASUK (08:00 WIT) ---
+        if (status === 'Masuk') {
+            const LIMIT_JAM_MASUK = 8; // Batas Jam 08:00
+            
+            const batasJam = new Date(witDate);
+            batasJam.setHours(LIMIT_JAM_MASUK, 0, 0, 0); 
+
+            if (witDate.getTime() <= batasJam.getTime()) {
+                statusKeterangan = 'Masuk - Tepat Waktu';
+                feedbackMessage = `Tepat Waktu! Absensi Masuk untuk <b>${namaGuru}</b> berhasil dicatat pada ${waktuString} WIT.`;
+            } else {
+                statusKeterangan = 'Masuk - Terlambat';
+                feedbackMessage = `Anda Terlambat. Absensi Masuk untuk <b>${namaGuru}</b> berhasil dicatat pada ${waktuString} WIT.`;
+            }
+        } else {
+            statusKeterangan = 'Pulang';
+            feedbackMessage = `Absensi Pulang untuk <b>${namaGuru}</b> berhasil dicatat pada ${waktuString} WIT.`;
+        }
+
+        // KUNCI TOMBOL SEMENTARA SELAMA PENGIRIMAN
+        setButtonState(status, true);
+        
+        // Membuat data URL yang di-encode
+        const dataPayload = new URLSearchParams();
+        dataPayload.append(FIELD_ID.NAMA_GURU, namaGuru);
+        dataPayload.append(FIELD_ID.TANGGAL, tanggalString);
+        dataPayload.append(FIELD_ID.WAKTU, waktuString);
+        dataPayload.append(FIELD_ID.STATUS, statusKeterangan); 
+
+        tampilkanPesan(`Mengirim data absensi ${status} untuk <b>${namaGuru}</b>...`, 'success');
+        
+        try {
+            // Mengirim data ke Google Form
+            await fetchWithRetry(GOOGLE_SHEET_URL, {
+                method: 'POST',
+                body: dataPayload, 
+                mode: 'no-cors', 
+            });
+
+            // Simpan riwayat absensi setelah sukses kirim
+            simpanRiwayatAbsensi(namaGuru, tanggalKey, status); 
+
+            // Kosongkan input NIK dan display nama setelah sukses
+            document.getElementById('nikGuru').value = '';
+            document.getElementById('nama-display').textContent = '';
+            document.getElementById('nama-display').classList.remove('bg-green-100', 'text-green-700');
+            
+            // Setelah sukses, panggil ini untuk memperbarui status tombol Masuk dan Pulang yang terkunci
+            displayGuruName(); 
+
+            tampilkanPesan(feedbackMessage, 'success'); 
+
+        } catch (error) {
+            console.error('Error saat mengirim data:', error);
+            tampilkanPesan(`Gagal mencatat absensi. Cek koneksi atau Pengaturan Google Form. (Error Jaringan)`, 'error');
+            // JIKA GAGAL, KEMBALIKAN TOMBOL KE KEADAAN SEBELUMNYA (diaktifkan kembali)
+            setButtonState(status, false);
+        }
+    }
+
+    window.onload = function() {
+        updateClock();
+        // Tombol diatur nonaktif secara default di HTML, displayGuruName() akan mengaktifkannya jika kode dimasukkan.
+    }
+</script>
+</body>
+</html>
